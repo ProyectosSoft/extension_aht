@@ -1,0 +1,53 @@
+EFFI AHT (v0.1.0) - botón «AHT» en la consola de Effichat.
+- Lee la hora de los mensajes del chat abierto (formato 2026-11-25 12:10 PM) y guarda el último mensaje de cada chat que se abre.
+- Cuando un chat lleva más de 15 minutos sin interacción, el botón parpadea en amarillo y muestra el número de chats.
+- Al abrir el botón: lista de chats con tiempo sin interacción, quién escribió último y la sugerencia:
+  * Último mensaje nuestro con «¿sigues en línea?» / «¿te puedo ayudar en algo más?» => sugerencia: cerrar el chat.
+  * Último mensaje nuestro (pregunta o dato) => sugerencia: preguntarle si sigue en línea o si lo puedes ayudar en algo más.
+  * Último mensaje del cliente sin responder => aviso en rojo.
+- Chats con último mensaje de hace más de 2 horas se ignoran. «Ignorar» oculta ese chat hasta que haya un mensaje nuevo.
+- «Copiar diagnóstico» copia información técnica para ajustar la lectura si algo no se detecta.
+Instalación: chrome://extensions > Modo desarrollador > Cargar descomprimida (carpeta con manifest.json). Recarga Effichat con F5.
+
+v0.1.1: se quita el límite de 2 horas: alerta todo chat que siga en la lista de la izquierda con más de 2 min desde el último mensaje (se muestra en d/h/min). Se amplía la detección de «te puedo ayudar en algo adicional».
+
+v0.1.2: cada mensaje nuevo que se envía/recibe con el chat abierto se guarda con su hora exacta; los chats que no se vuelven a abrir se evalúan con esa hora guardada. «Ignorar» sigue valiendo hasta el siguiente mensaje.
+
+v0.1.3: usa el globo de mensajes sin leer de la lista de chats: si un chat pasa a tener mensajes sin leer, el último mensaje se interpreta como del cliente y el tiempo se cuenta desde que apareció la notificación (aunque no abras el chat).
+
+v0.1.4: el chat abierto en pantalla no se muestra en la alerta ni hace parpadear el botón; se corrige el texto del último mensaje cuando es audio/imagen.
+
+v0.1.5: la tarjeta muestra «Nombre - ID» (ID detectado en el chat con el mismo proceso de la extensión de CRM; incluye botón Copiar ID) y la sugerencia se ve más grande.
+
+v0.1.6: título «Nombre - ID EFFI 12345»; se quita el botón Copiar ID.
+
+v0.1.7: diseño uniforme de la tarjeta (encabezado con tiempo, secciones «Último mensaje» y «Sugerencia» con etiquetas, botones en cuadrícula de igual tamaño).
+
+v0.1.8: cada chat sin interacción parpadea en amarillo también en la lista de chats de la izquierda (el chat abierto no).
+
+v0.1.9: el parpadeo del botón y de los chats usa un solo reloj, por lo que se encienden y apagan al mismo tiempo.
+
+v0.2.0: el tiempo sin interacción se calcula con la hora del último mensaje que muestra la lista de chats (columna derecha de cada fila, p. ej. «1:17 p. m.»), para todos los chats sin abrirlos. Si la hora de una fila cambia y no hay globo de sin leer, se interpreta que el último mensaje es nuestro; con globo, del cliente. Tono de notificación (sintetizado, similar al de WhatsApp) cuando entra un chat nuevo a la lista; se puede silenciar o probar desde el panel.
+
+v0.2.1: fila del chat parpadeando en degradado amarillo→blanco. Sonidos personalizados: coloca en la carpeta de la extensión sound_newchat.mp3 (chat nuevo) y sound_message.mp3 (mensaje nuevo; se reproducen sus primeros 2 s). Si no existen, se usan tonos sintetizados.
+
+v0.2.2: fila del chat con degradado azul→blanco y contorno más grueso (6 px + halo).
+
+v0.2.3: el recuadro del chat parpadeando es más grande (se expande ~3.5% de ancho y 14% de alto mientras está encendido).
+
+v0.2.4: azul más claro y parpadeo continuo de los chats hasta que se abran: se reaplica cada 0,6 s si Effichat vuelve a dibujar la lista (antes podía perderse hasta 5 s) y ya no se quita/pone en cada actualización.
+
+v0.2.5: recuadro más extendido (+6% ancho, +20% alto), azul más claro y recuadro interior en blanco.
+
+v0.3.0: guion de atención. Alerta a los 15 minutos desde la hora del último mensaje. Sugerencias según el último mensaje:
+ - Despedida enviada => puedes cerrar el chat.
+ - Bienvenida sin respuesta => preguntar si sigue en línea. - Pedido de ID sin respuesta => recordar el ID y preguntar si sigue en línea.
+ - Respuesta/solución nuestra => mensaje de alerta «¿La respuesta o solución que te proporcioné fue útil?».
+ - Alerta sin respuesta => «¿Sigues en línea?». - «Sigues en línea / algo más» sin respuesta => mensaje de despedida.
+ - Cliente dice que sí fue útil => «¿Te puedo ayudar en algo más?». - Cliente dice que no necesita más => despedida.
+
+v0.3.1: el chat abierto también genera alerta (a los 15 min del último mensaje) y se usa la hora de la lista cuando la hora del globo viene con fecha errónea (p. ej. 2026-10-30).
+
+v0.4.0: configuración de sonidos (se muestra cuando ningún chat está pendiente, o con el botón ⚙ Configurar sonidos): cada persona elige el tono de «chat nuevo» y de «mensaje nuevo», controla el volumen y puede agregar su propio audio (máx. 1.5 MB, guardado solo en su navegador). Los tonos incluidos van en la carpeta sounds/ y se listan en sounds.json: [{"name":"Nombre","file":"archivo.mp3"}].
+
+v0.4.1: se agregan 20 tonos a la lista (carpeta sounds/ y sounds.json).
