@@ -518,7 +518,16 @@
   function openChat(name) {
     const hEl = document.querySelector(HEADER_SEL), skip = (n) => (root && root.contains(n)) || (hEl && hEl.contains(n));
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
-    while ((n = w.nextNode())) { if ((n.nodeValue || '').replace(/\s+/g, ' ').trim() === name && n.parentElement && !skip(n.parentElement) && n.parentElement.getClientRects().length) { n.parentElement.click(); return; } }
+    while ((n = w.nextNode())) { if ((n.nodeValue || '').replace(/\s+/g, ' ').trim() === name && n.parentElement && !skip(n.parentElement) && n.parentElement.getClientRects().length) { clickRow(n.parentElement); return; } }
+  }
+  // Clic en la fila del chat. Si la fila es un enlace «javascript:», Chrome bloquea ese enlace (la política de seguridad de Effichat no lo permite)
+  // y lo anota como error de la extensión; el chat se abre por el código propio de la página. Se quita el href solo durante el clic síncrono
+  // para que no haya navegación que bloquear, y se restaura enseguida; los eventos de la página no se tocan.
+  function clickRow(target) {
+    const a = target.closest('a[href]'), href = a && a.getAttribute('href');
+    const js = !!href && /^\s*javascript:/i.test(href);
+    if (js) a.removeAttribute('href');
+    try { target.click(); } finally { if (js) a.setAttribute('href', href); }
   }
   function copyDiag() {
     const r = readOpenChat();
