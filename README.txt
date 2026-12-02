@@ -58,3 +58,9 @@ v0.5.0 (DEV): modo leads (COM_INS_07), apagado por defecto: se activa en ⚙ Con
  - Tarjeta «Lead nuevo» con «Copiar saludo 1» y «Copiar saludo 2» (textos del instructivo; [nombre] sale del chat y [tu nombre] de la configuración).
  - Archivos nuevos: lead.js (lógica del modo leads). Claves de almacenamiento nuevas: effiAhtLeads y effiAhtLeadCfg; las existentes no cambian.
  - Pendiente de confirmar: cómo reconocer un lead de pauta en Effichat y dónde aparece el ID de Meta; por ahora el reloj aplica a todo chat nuevo con mensajes sin leer.
+
+v0.5.1 (DEV): nombre del ejecutivo automático e «Insertar saludo» (modo leads).
+ - El nombre se lee de Effichat (Ajustes > Información personal > NOMBRE) cuando esa pantalla está abierta y se recuerda. Lo escrito a mano en ⚙ Configurar tiene prioridad. Opciones: solo el primer nombre (por defecto) o nombre completo; el formato se normaliza (IVAN PEREZ -> Ivan Perez).
+ - Tarjeta «Lead nuevo»: botón «Insertar saludo N» (por defecto el saludo 1; configurable) que escribe el saludo en la caja del chat. NUNCA envía: el ejecutivo revisa y pulsa Enviar. Solo escribe si el chat abierto es el del lead y la caja está vacía; si el chat es otro, lo abre primero. «Copiar saludo 1/2» sigue disponible.
+ - Configuración nueva: nameMode, greeting y agentDetected (dentro de effiAhtLeadCfg).
+ - Pendiente de confirmar en Effichat real: que la caja de mensaje se reconozca y conserve los saltos de línea (si es un campo de una sola línea, el saludo se inserta en un solo renglón).

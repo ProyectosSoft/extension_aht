@@ -34,7 +34,7 @@
 
   // ---- Modo leads (COM_INS_07): apagado por defecto; con el modo apagado la extensión funciona exactamente como antes ----
   // Si lead.js no cargara, el modo leads queda inerte y el resto de la extensión no se ve afectado.
-  const LD = window.__effiLead || { DEFAULTS: { enabled: false, agentName: '', warnMin: 10, limitMin: 15 }, GREETINGS: [], prune: l => l, shouldTrack: () => false, status: () => 'done', leftMin: () => 0, buildGreeting: () => '' };
+  const LD = window.__effiLead || { DEFAULTS: { enabled: false, agentName: '', agentDetected: '', nameMode: 'first', greeting: 1, warnMin: 10, limitMin: 15 }, GREETINGS: [], prune: l => l, shouldTrack: () => false, status: () => 'done', leftMin: () => 0, buildGreeting: () => '', resolveAgent: () => '', agentDisplay: () => '', profileFromLines: () => '' };
   let leads = {};     // nombre -> {name, start, answered, ignored}
   let leadCfg = { ...LD.DEFAULTS };
   const persistLeads = () => { leads = LD.prune(leads, Date.now(), KEEP_MS); storageSet({ effiAhtLeads: leads }); };
@@ -57,6 +57,22 @@
     return Object.values(leads).filter(l => names.has(l.name) && ['warn', 'late'].includes(LD.status(l, now, leadCfg))).sort((a, b) => a.start - b.start);
   }
   const saveLeadCfg = () => storageSet({ effiAhtLeadCfg: leadCfg });
+  // Nombre del ejecutivo: se lee del panel «Información personal» de Effichat (Ajustes) cuando está en pantalla y se recuerda.
+  // Lo escrito a mano en la configuración siempre tiene prioridad (LD.resolveAgent).
+  let lastAgentScan = 0;
+  function detectAgent() {
+    if (!leadCfg.enabled || !document.body) return;
+    const now = Date.now(); if (now - lastAgentScan < (leadCfg.agentDetected ? 60000 : 4000)) return; lastAgentScan = now;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) {
+      if ((n.nodeValue || '').trim().toUpperCase() !== 'NOMBRE') continue;
+      let p = n.parentElement; if (!p || (root && root.contains(p)) || !p.getClientRects().length) continue;
+      for (let i = 0; i < 5 && p && p !== document.body; i++, p = p.parentElement) {
+        const name = LD.profileFromLines((p.innerText || '').split('\n'));
+        if (name) { if (name !== leadCfg.agentDetected) { leadCfg.agentDetected = name; saveLeadCfg(); cfgDirty = true; } return; }
+      }
+    }
+  }
 
   // ---- ID de la empresa (mismo proceso de la extensión de CRM) ----
   const EMP = { bytes: null, loading: false };
@@ -298,9 +314,14 @@
     const lsec = el('div', { class: 'aht-sec' }); lsec.append(el('div', { class: 'aht-lbl' }, 'Modo leads (ejecutivos comerciales)'));
     const lt = el('button', { type: 'button', class: 'aht-btn' }, leadCfg.enabled ? '✅ Modo leads activado' : '⬜ Modo leads desactivado');
     lt.addEventListener('click', () => { leadCfg.enabled = !leadCfg.enabled; saveLeadCfg(); lt.textContent = leadCfg.enabled ? '✅ Modo leads activado' : '⬜ Modo leads desactivado'; });
-    const ln = el('input', { type: 'text', class: 'aht-sel', placeholder: 'Tu nombre (para el saludo)', maxlength: '60' }); ln.value = leadCfg.agentName || '';
+    const ln = el('input', { type: 'text', class: 'aht-sel', placeholder: leadCfg.agentDetected ? 'Detectado en Effichat: ' + LD.agentDisplay(leadCfg.agentDetected, leadCfg.nameMode) : 'Tu nombre (para el saludo)', maxlength: '60' }); ln.value = leadCfg.agentName || '';
     ln.addEventListener('change', () => { leadCfg.agentName = ln.value.trim().slice(0, 60); saveLeadCfg(); });
-    lsec.append(lt, ln, el('div', { class: 'aht-note' }, 'Avisa a los ' + leadCfg.warnMin + ' min y marca vencido a los ' + leadCfg.limitMin + ' min sin primera respuesta a un chat nuevo.')); box.append(lsec);
+    const nm = el('select', { class: 'aht-sel' }); for (const [v, t] of [['first', 'Usar solo mi primer nombre'], ['full', 'Usar mi nombre completo']]) { const o = el('option', { value: v }, t); if (v === leadCfg.nameMode) o.selected = true; nm.append(o); }
+    nm.addEventListener('change', () => { leadCfg.nameMode = nm.value; saveLeadCfg(); });
+    const gs = el('select', { class: 'aht-sel' }); for (const g of LD.GREETINGS) { const o = el('option', { value: String(g.id) }, 'Saludo por defecto: opción ' + g.id); if (g.id === leadCfg.greeting) o.selected = true; gs.append(o); }
+    gs.addEventListener('change', () => { leadCfg.greeting = +gs.value; saveLeadCfg(); });
+    const who = LD.resolveAgent(leadCfg);
+    lsec.append(lt, ln, nm, gs, el('div', { class: 'aht-note' }, who ? 'El saludo dirá: «Soy ' + who + '».' + (leadCfg.agentName ? '' : ' Tomado de Ajustes > Información personal de Effichat.') : 'Abre Ajustes > Información personal en Effichat una vez para detectar tu nombre, o escríbelo arriba.'), el('div', { class: 'aht-note' }, 'Avisa a los ' + leadCfg.warnMin + ' min y marca vencido a los ' + leadCfg.limitMin + ' min sin primera respuesta a un chat nuevo.')); box.append(lsec);
     const add = el('div', { class: 'aht-sec' }); add.append(el('div', { class: 'aht-lbl' }, 'Agregar mi propio sonido (máx. 1.5 MB)'));
     const fi = el('input', { type: 'file', accept: 'audio/*', class: 'aht-file' });
     fi.addEventListener('change', () => {
@@ -331,6 +352,7 @@
       // Espera 2 s tras cambiar de chat para no tomar el ID del chat anterior.
       if (hn && Date.now() - lastHdrAt >= 2000) { const id = detectId(); if (id && ids[hn] !== id) { ids[hn] = id; persist(); } }
     } catch (e) {}
+    try { detectAgent(); } catch (e) {}
     try { applyRows(); } catch (e) {}
     render();
   }
@@ -443,18 +465,50 @@
     const card = el('div', { class: 'aht-card' + (late ? ' aht-cust' : '') });
     const top = el('div', { class: 'aht-top' }); top.append(el('span', { class: 'aht-name' }, l.name + (ids[l.name] ? ' - ID EFFI ' + ids[l.name] : '')), el('span', { class: 'aht-time' }, fmt(now - l.start) + ' sin primera respuesta'));
     const s1 = el('div', { class: 'aht-sec' }); s1.append(el('div', { class: 'aht-lbl' }, 'Lead nuevo'), el('div', { class: 'aht-sug-t' }, late ? 'Plazo de ' + leadCfg.limitMin + ' min vencido: responde ya' : 'Quedan ' + LD.leftMin(l, now, leadCfg) + ' min del plazo de ' + leadCfg.limitMin + ' min para responder'));
-    const noName = !String(leadCfg.agentName || '').trim();
-    if (noName) s1.append(el('div', { class: 'aht-note' }, 'Escribe tu nombre en ⚙ Configurar para que el saludo salga completo.'));
+    const who = LD.resolveAgent(leadCfg);
+    if (!who) s1.append(el('div', { class: 'aht-note' }, 'Abre Ajustes > Información personal una vez, o escribe tu nombre en ⚙ Configurar, para que el saludo salga completo.'));
     card.append(top, s1);
     const act = el('div', { class: 'aht-actions' });
     const go = el('button', { type: 'button', class: 'aht-btn aht-p' }, 'Ir al chat'); go.addEventListener('click', () => openChat(l.name)); act.append(go);
+    const gd = LD.GREETINGS.find(g => g.id === leadCfg.greeting) || LD.GREETINGS[0];
+    if (gd) { const ins = el('button', { type: 'button', class: 'aht-btn aht-p' }, 'Insertar ' + gd.label.toLowerCase()); ins.addEventListener('click', () => insertGreeting(l.name, gd.id, ins)); act.append(ins); }
     for (const g of LD.GREETINGS) {
       const b = el('button', { type: 'button', class: 'aht-btn' }, 'Copiar ' + g.label.toLowerCase());
-      b.addEventListener('click', () => { navigator.clipboard.writeText(LD.buildGreeting(g.id, l.name, leadCfg.agentName)).then(() => { b.textContent = '¡Copiado!'; setTimeout(() => b.textContent = 'Copiar ' + g.label.toLowerCase(), 1500); }).catch(() => {}); });
+      b.addEventListener('click', () => { navigator.clipboard.writeText(LD.buildGreeting(g.id, l.name, LD.resolveAgent(leadCfg))).then(() => { b.textContent = '¡Copiado!'; setTimeout(() => b.textContent = 'Copiar ' + g.label.toLowerCase(), 1500); }).catch(() => {}); });
       act.append(b);
     }
     const ig = el('button', { type: 'button', class: 'aht-btn' }, 'Ignorar'); ig.addEventListener('click', () => { l.ignored = true; persistLeads(); render(); }); act.append(ig);
     card.append(act); return card;
+  }
+  // ---- Insertar el saludo en la caja de mensaje del chat abierto. NUNCA envía: el ejecutivo revisa y pulsa Enviar. ----
+  function messageBox() {
+    const bound = listBound(), ph = e => ((e.getAttribute('placeholder') || '') + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('data-placeholder') || '')).toLowerCase();
+    const cands = [...document.querySelectorAll('textarea, input[type="text"], input:not([type]), [contenteditable=""], [contenteditable="true"], [role="textbox"]')]
+      .filter(e => !(root && root.contains(e)) && e.getClientRects().length && e.getBoundingClientRect().left >= bound - 20);
+    return cands.find(e => /escribe\s+tu\s+mensaje/.test(ph(e))) || cands.filter(e => e.getBoundingClientRect().top > innerHeight * 0.6).sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top)[0] || null;
+  }
+  function fillBox(box, text) {
+    box.focus();
+    if ('value' in box) {
+      const proto = box.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(box, text); // evita que el framework de la página ignore el cambio
+      box.dispatchEvent(new Event('input', { bubbles: true })); box.dispatchEvent(new Event('change', { bubbles: true }));
+    } else {
+      const sel = window.getSelection(), rg = document.createRange(); rg.selectNodeContents(box); sel.removeAllRanges(); sel.addRange(rg);
+      if (!document.execCommand('insertText', false, text)) { box.textContent = text; box.dispatchEvent(new InputEvent('input', { bubbles: true })); }
+    }
+  }
+  // Solo escribe si el chat abierto es el del lead y la caja está vacía; si el chat es otro, lo abre primero y espera a que cambie el encabezado.
+  async function insertGreeting(name, id, btn) {
+    const label = btn.textContent, say = t => { btn.textContent = t; setTimeout(() => { btn.textContent = label; }, 2500); };
+    try {
+      if (headerName() !== name) { openChat(name); for (let i = 0; i < 20 && headerName() !== name; i++) await new Promise(r => setTimeout(r, 150)); await new Promise(r => setTimeout(r, 400)); }
+      if (headerName() !== name) return say('Abre el chat primero');
+      const box = messageBox(); if (!box) return say('No encontré la caja');
+      if (String('value' in box ? box.value : box.textContent).trim()) return say('La caja ya tiene texto');
+      const text = LD.buildGreeting(id, name, LD.resolveAgent(leadCfg));
+      fillBox(box, box.tagName === 'INPUT' ? text.replace(/\s*\n+\s*/g, ' ') : text); say('¡Insertado!');
+    } catch (e) { say('No se pudo insertar'); }
   }
   function openChat(name) {
     const hEl = document.querySelector(HEADER_SEL), skip = (n) => (root && root.contains(n)) || (hEl && hEl.contains(n));
