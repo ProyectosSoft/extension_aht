@@ -64,3 +64,5 @@ v0.5.1 (DEV): nombre del ejecutivo automático e «Insertar saludo» (modo leads
  - Tarjeta «Lead nuevo»: botón «Insertar saludo N» (por defecto el saludo 1; configurable) que escribe el saludo en la caja del chat. NUNCA envía: el ejecutivo revisa y pulsa Enviar. Solo escribe si el chat abierto es el del lead y la caja está vacía; si el chat es otro, lo abre primero. «Copiar saludo 1/2» sigue disponible.
  - Configuración nueva: nameMode, greeting y agentDetected (dentro de effiAhtLeadCfg).
  - Pendiente de confirmar en Effichat real: que la caja de mensaje se reconozca y conserve los saltos de línea (si es un campo de una sola línea, el saludo se inserta en un solo renglón).
+
+v0.5.2 (DEV): panel fijo a lo alto de la pantalla. Botón 📌 en el encabezado del panel: lo fija junto al borde derecho, ocupando todo el alto, abierto de forma permanente (no se cierra con un clic fuera ni con Escape) y desplazando la página hacia la izquierda para no tapar el chat. Se recuerda entre sesiones (effiAhtUi). Por defecto sigue flotante como antes; con 📌 de nuevo se suelta. Pendiente de confirmar en Effichat real que la página se desplaza sin romper su diseño.

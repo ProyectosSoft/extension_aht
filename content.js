@@ -57,6 +57,11 @@
     return Object.values(leads).filter(l => names.has(l.name) && ['warn', 'late'].includes(LD.status(l, now, leadCfg))).sort((a, b) => a.start - b.start);
   }
   const saveLeadCfg = () => storageSet({ effiAhtLeadCfg: leadCfg });
+  // Panel fijo (📌): ocupa todo el alto junto al borde derecho y desplaza la página. Por defecto sigue flotante como siempre.
+  const DOCK_W = 420;
+  let ui = { docked: false, open: false };
+  const saveUi = () => storageSet({ effiAhtUi: ui });
+  const dockW = () => (document.documentElement.classList.contains('effi-aht-docked') ? DOCK_W : 0); // ancho que el panel fijo le quita a la página
   // Nombre del ejecutivo: se lee del panel «Información personal» de Effichat (Ajustes) cuando está en pantalla y se recuerda.
   // Lo escrito a mano en la configuración siempre tiene prioridad (LD.resolveAgent).
   let lastAgentScan = 0;
@@ -85,7 +90,7 @@
     // Mensajes del CLIENTE de la conversación abierta, por posición: mitad izquierda de la zona del chat.
     const nameEl = document.querySelector(HEADER_SEL);
     if (!nameEl || !nameEl.getClientRects().length || !document.body) return '';
-    const nr = nameEl.getBoundingClientRect(), left = nr.left - 80, mid = nr.left + (window.innerWidth - nr.left) * 0.5;
+    const nr = nameEl.getBoundingClientRect(), left = nr.left - 80, mid = nr.left + (window.innerWidth - dockW() - nr.left) * 0.5;
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => {
       const p = n.parentElement;
       if (!p || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|OPTION|SELECT)$/.test(p.tagName) || (root && root.contains(p))) return NodeFilter.FILTER_REJECT;
@@ -534,18 +539,26 @@
     launcher = el('button', { id: 'effi-aht-launcher', type: 'button', title: 'AHT: chats con más de 15 minutos sin interacción' }, 'AHT');
     badge = el('span', { id: 'effi-aht-badge' }); launcher.append(badge);
     panel = el('section', { id: 'effi-aht-panel', class: 'aht-hidden' });
-    const head = el('div', { class: 'aht-header' }, 'AHT · CHATS SIN INTERACCIÓN'); const x = el('button', { class: 'aht-close', type: 'button' }, '×'); head.append(x);
+    const head = el('div', { class: 'aht-header' }, 'AHT · CHATS SIN INTERACCIÓN'); const x = el('button', { class: 'aht-close', type: 'button' }, '×'); const pin = el('button', { class: 'aht-pin', type: 'button', title: 'Fijar el panel a lo alto de la pantalla' }, '📌'); head.append(pin, x);
     body = el('div', { class: 'aht-body' }); panel.append(head, body); root.append(launcher, panel); document.documentElement.append(root);
-    const toggle = open => { panel.classList.toggle('aht-hidden', !open); launcher.classList.toggle('aht-open', open); render(); };
+    // Con el panel fijo y abierto la página se desplaza a la izquierda (clase en <html>) para que el panel no tape el chat.
+    const syncDock = () => {
+      root.classList.toggle('aht-docked', ui.docked); pin.classList.toggle('aht-on', ui.docked); pin.title = ui.docked ? 'Soltar el panel (flotante)' : 'Fijar el panel a lo alto de la pantalla';
+      document.documentElement.classList.toggle('effi-aht-docked', ui.docked && !panel.classList.contains('aht-hidden'));
+    };
+    const toggle = open => { panel.classList.toggle('aht-hidden', !open); launcher.classList.toggle('aht-open', open); if (ui.docked) { ui.open = open; saveUi(); } syncDock(); render(); };
     launcher.addEventListener('click', () => toggle(panel.classList.contains('aht-hidden')));
     x.addEventListener('click', () => toggle(false));
-    document.addEventListener('mousedown', e => { if (!panel.classList.contains('aht-hidden') && !e.composedPath().includes(root)) toggle(false); }, true);
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.classList.contains('aht-hidden')) toggle(false); }, true);
+    pin.addEventListener('click', () => { ui.docked = !ui.docked; ui.open = true; saveUi(); toggle(true); });
+    // Flotante: un clic fuera o Escape lo cierra. Fijo: se queda abierto hasta que se cierre con la ×.
+    document.addEventListener('mousedown', e => { if (!ui.docked && !panel.classList.contains('aht-hidden') && !e.composedPath().includes(root)) toggle(false); }, true);
+    document.addEventListener('keydown', e => { if (!ui.docked && e.key === 'Escape' && !panel.classList.contains('aht-hidden')) toggle(false); }, true);
     // Los modales de Effichat no deben robarle el foco al panel.
     ['focusin', 'focusout'].forEach(t => window.addEventListener(t, e => { try { if (e.composedPath().includes(root)) e.stopImmediatePropagation(); } catch (x) {} }, true));
+    if (ui.docked && ui.open) toggle(true); // el panel fijo vuelve a abrirse solo al cargar la página
   }
   async function init() {
-    const st = await storageGet(['effiAhtChats', 'effiAhtIgnored', 'effiAhtIds', 'effiAhtSound', 'effiAhtCfg', 'effiAhtCustom', 'effiAhtLeads', 'effiAhtLeadCfg']); leads = st.effiAhtLeads || {}; leadCfg = { ...LD.DEFAULTS, ...(st.effiAhtLeadCfg || {}) }; soundOn = st.effiAhtSound !== false; if (st.effiAhtCfg) cfg = { newchat: { ...cfg.newchat, ...st.effiAhtCfg.newchat }, message: { ...cfg.message, ...st.effiAhtCfg.message } }; custom = st.effiAhtCustom || []; loadLibrary(); chats = st.effiAhtChats || {}; ignored = st.effiAhtIgnored || {}; ids = st.effiAhtIds || {};
+    const st = await storageGet(['effiAhtChats', 'effiAhtIgnored', 'effiAhtIds', 'effiAhtSound', 'effiAhtCfg', 'effiAhtCustom', 'effiAhtLeads', 'effiAhtLeadCfg', 'effiAhtUi']); ui = { ...ui, ...(st.effiAhtUi || {}) }; leads = st.effiAhtLeads || {}; leadCfg = { ...LD.DEFAULTS, ...(st.effiAhtLeadCfg || {}) }; soundOn = st.effiAhtSound !== false; if (st.effiAhtCfg) cfg = { newchat: { ...cfg.newchat, ...st.effiAhtCfg.newchat }, message: { ...cfg.message, ...st.effiAhtCfg.message } }; custom = st.effiAhtCustom || []; loadLibrary(); chats = st.effiAhtChats || {}; ignored = st.effiAhtIgnored || {}; ids = st.effiAhtIds || {};
     build(); update();
     let t = null; new MutationObserver(() => { if (t) return; t = setTimeout(() => { t = null; update(); }, 500); }).observe(document.body, { childList: true, subtree: true, characterData: true });
     setInterval(update, 5000);
