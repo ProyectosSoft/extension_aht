@@ -319,14 +319,21 @@
     const lsec = el('div', { class: 'aht-sec' }); lsec.append(el('div', { class: 'aht-lbl' }, 'Modo leads (ejecutivos comerciales)'));
     const lt = el('button', { type: 'button', class: 'aht-btn' }, leadCfg.enabled ? '✅ Modo leads activado' : '⬜ Modo leads desactivado');
     lt.addEventListener('click', () => { leadCfg.enabled = !leadCfg.enabled; saveLeadCfg(); lt.textContent = leadCfg.enabled ? '✅ Modo leads activado' : '⬜ Modo leads desactivado'; });
-    const ln = el('input', { type: 'text', class: 'aht-sel', placeholder: leadCfg.agentDetected ? 'Detectado en Effichat: ' + LD.agentDisplay(leadCfg.agentDetected, leadCfg.nameMode) : 'Tu nombre (para el saludo)', maxlength: '60' }); ln.value = leadCfg.agentName || '';
-    ln.addEventListener('change', () => { leadCfg.agentName = ln.value.trim().slice(0, 60); saveLeadCfg(); });
-    const nm = el('select', { class: 'aht-sel' }); for (const [v, t] of [['first', 'Usar solo mi primer nombre'], ['full', 'Usar mi nombre completo']]) { const o = el('option', { value: v }, t); if (v === leadCfg.nameMode) o.selected = true; nm.append(o); }
-    nm.addEventListener('change', () => { leadCfg.nameMode = nm.value; saveLeadCfg(); });
+    // Nombre en el saludo: el detectado en Effichat (Ajustes > Información personal) se muestra siempre; escribir otro es opcional y tiene prioridad.
+    const detected = leadCfg.agentDetected ? LD.titleCase(leadCfg.agentDetected) : '';
+    const det = el('div', { class: 'aht-last' }, detected ? 'Nombre detectado en Effichat: ' + detected : 'Nombre aún no detectado: abre Ajustes > Información personal en Effichat una vez.');
+    const nm = el('select', { class: 'aht-sel' }); for (const [v, t] of [['first', 'Nombre detectado: solo el primer nombre'], ['full', 'Nombre detectado: nombre completo']]) { const o = el('option', { value: v }, t); if (v === leadCfg.nameMode) o.selected = true; nm.append(o); }
+    nm.addEventListener('change', () => { leadCfg.nameMode = nm.value; saveLeadCfg(); cfgDirty = true; render(); });
+    const ln = el('input', { type: 'text', class: 'aht-sel', placeholder: 'Escribir otro nombre (opcional)', maxlength: '60' }); ln.value = leadCfg.agentName || '';
+    ln.addEventListener('change', () => { leadCfg.agentName = ln.value.trim().slice(0, 60); saveLeadCfg(); cfgDirty = true; render(); });
+    const useDet = leadCfg.agentName && detected ? el('button', { type: 'button', class: 'aht-btn' }, 'Usar el nombre detectado') : null;
+    if (useDet) useDet.addEventListener('click', () => { leadCfg.agentName = ''; saveLeadCfg(); cfgDirty = true; render(); });
     const gs = el('select', { class: 'aht-sel' }); for (const g of LD.GREETINGS) { const o = el('option', { value: String(g.id) }, 'Saludo por defecto: opción ' + g.id); if (g.id === leadCfg.greeting) o.selected = true; gs.append(o); }
     gs.addEventListener('change', () => { leadCfg.greeting = +gs.value; saveLeadCfg(); });
-    const who = LD.resolveAgent(leadCfg);
-    lsec.append(lt, ln, nm, gs, el('div', { class: 'aht-note' }, who ? 'El saludo dirá: «Soy ' + who + '».' + (leadCfg.agentName ? '' : ' Tomado de Ajustes > Información personal de Effichat.') : 'Abre Ajustes > Información personal en Effichat una vez para detectar tu nombre, o escríbelo arriba.'), el('div', { class: 'aht-note' }, 'Avisa a los ' + leadCfg.warnMin + ' min y marca vencido a los ' + leadCfg.limitMin + ' min sin primera respuesta a un chat nuevo.')); box.append(lsec);
+    const who = LD.resolveAgent(leadCfg), src = leadCfg.agentName ? ' (escrito a mano: tiene prioridad sobre el detectado)' : detected ? ' (tomado de Ajustes)' : '';
+    lsec.append(lt, det, nm, ln);
+    if (useDet) lsec.append(useDet);
+    lsec.append(gs, el('div', { class: 'aht-note' }, who ? 'El saludo dirá: «Soy ' + who + '»' + src + '.' : 'Sin nombre: el saludo dejará «[tu nombre]» para completarlo a mano.'), el('div', { class: 'aht-note' }, 'Avisa a los ' + leadCfg.warnMin + ' min y marca vencido a los ' + leadCfg.limitMin + ' min sin primera respuesta a un chat nuevo.')); box.append(lsec);
     const add = el('div', { class: 'aht-sec' }); add.append(el('div', { class: 'aht-lbl' }, 'Agregar mi propio sonido (máx. 1.5 MB)'));
     const fi = el('input', { type: 'file', accept: 'audio/*', class: 'aht-file' });
     fi.addEventListener('change', () => {
