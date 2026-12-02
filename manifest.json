@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "Grupo EFFI - AHT Effichat",
-  "version": "0.4.1",
+  "name": "Grupo EFFI - AHT Effichat (DEV)",
+  "version": "0.5.0",
   "description": "Avisa en la consola de Effichat los chats con más de 15 minutos sin interacción y sugiere el mensaje del guion de atención.",
   "permissions": [
     "storage"
@@ -15,6 +15,7 @@
         "https://effi.com.co/app/chat/consola*"
       ],
       "js": [
+        "lead.js",
         "content.js"
       ],
       "css": [

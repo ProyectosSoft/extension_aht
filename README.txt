@@ -51,3 +51,10 @@ v0.3.1: el chat abierto también genera alerta (a los 15 min del último mensaje
 v0.4.0: configuración de sonidos (se muestra cuando ningún chat está pendiente, o con el botón ⚙ Configurar sonidos): cada persona elige el tono de «chat nuevo» y de «mensaje nuevo», controla el volumen y puede agregar su propio audio (máx. 1.5 MB, guardado solo en su navegador). Los tonos incluidos van en la carpeta sounds/ y se listan en sounds.json: [{"name":"Nombre","file":"archivo.mp3"}].
 
 v0.4.1: se agregan 20 tonos a la lista (carpeta sounds/ y sounds.json).
+
+
+v0.5.0 (DEV): modo leads (COM_INS_07), apagado por defecto: se activa en ⚙ Configurar > «Modo leads». Con el modo apagado la extensión funciona igual que la v0.4.1.
+ - Chat nuevo en la lista con mensajes sin leer => empieza el reloj de primera respuesta (aviso a los 10 min, vencido a los 15 min). Se detiene cuando se envía el primer mensaje nuestro (un mensaje de bienvenida automático no cuenta).
+ - Tarjeta «Lead nuevo» con «Copiar saludo 1» y «Copiar saludo 2» (textos del instructivo; [nombre] sale del chat y [tu nombre] de la configuración).
+ - Archivos nuevos: lead.js (lógica del modo leads). Claves de almacenamiento nuevas: effiAhtLeads y effiAhtLeadCfg; las existentes no cambian.
+ - Pendiente de confirmar: cómo reconocer un lead de pauta en Effichat y dónde aparece el ID de Meta; por ahora el reloj aplica a todo chat nuevo con mensajes sin leer.

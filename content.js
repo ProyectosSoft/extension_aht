@@ -32,6 +32,32 @@
   let ignored = {};   // nombre|ts -> true
   let root, launcher, panel, badge, body;
 
+  // ---- Modo leads (COM_INS_07): apagado por defecto; con el modo apagado la extensión funciona exactamente como antes ----
+  // Si lead.js no cargara, el modo leads queda inerte y el resto de la extensión no se ve afectado.
+  const LD = window.__effiLead || { DEFAULTS: { enabled: false, agentName: '', warnMin: 10, limitMin: 15 }, GREETINGS: [], prune: l => l, shouldTrack: () => false, status: () => 'done', leftMin: () => 0, buildGreeting: () => '' };
+  let leads = {};     // nombre -> {name, start, answered, ignored}
+  let leadCfg = { ...LD.DEFAULTS };
+  const persistLeads = () => { leads = LD.prune(leads, Date.now(), KEEP_MS); storageSet({ effiAhtLeads: leads }); };
+  // Chat nuevo en la lista con mensajes sin leer: empieza el reloj de primera respuesta.
+  function trackLead(name, row) {
+    if (!leadCfg.enabled || !LD.shouldTrack(row, Date.now())) return;
+    if (leads[name] && !leads[name].answered) return;
+    leads[name] = { name, start: row.ts || Date.now(), answered: false, ignored: false }; persistLeads();
+  }
+  // Primera respuesta nuestra: se detiene el reloj. Un mensaje automático de bienvenida del guion no cuenta como respuesta del ejecutivo.
+  function markLeadAnswered(name, text) {
+    const l = leads[name]; if (!leadCfg.enabled || !l || l.answered) return;
+    if (text && WELCOME_RE.test(text)) return;
+    l.answered = true; persistLeads();
+  }
+  // Leads vigentes que están por vencer o vencidos y siguen en la lista de la izquierda.
+  function leadAlerts() {
+    if (!leadCfg.enabled) return [];
+    const now = Date.now(), names = listNames();
+    return Object.values(leads).filter(l => names.has(l.name) && ['warn', 'late'].includes(LD.status(l, now, leadCfg))).sort((a, b) => a.start - b.start);
+  }
+  const saveLeadCfg = () => storageSet({ effiAhtLeadCfg: leadCfg });
+
   // ---- ID de la empresa (mismo proceso de la extensión de CRM) ----
   const EMP = { bytes: null, loading: false };
   function empresaData() {
@@ -178,9 +204,11 @@
     // Chat nuevo en la lista => tono de notificación (la primera lectura solo toma la foto inicial).
     const names = Object.keys(rows);
     const isNewChat = !!(rowNames && names.some(nm => !rowNames.has(nm))); let newMsg = false;
+    const prevNames = rowNames;
     rowNames = new Set(names);
     for (const [name, row] of Object.entries(rows)) {
       const o = chats[name], ts = row.ts || 0;
+      if (prevNames && !prevNames.has(name)) trackLead(name, row);
       if (!o) { chats[name] = { name, bts: 0, lt: ts, ts: ts || Date.now(), dir: row.unread ? 'in' : 'out', text: row.unread ? UNREAD_TXT : NOINFO_TXT, unread: row.unread, seen: Date.now() }; ch = true; continue; }
       if (o.lt === undefined) { o.lt = ts; ch = true; }
       if (name === open) { if (o.lt !== ts) { o.lt = ts; ch = true; } if (o.unread) { o.unread = 0; ch = true; } continue; }
@@ -188,6 +216,7 @@
       if (row.unread > (o.unread || 0)) newMsg = true;
       if ((ts && o.lt !== ts) || (row.unread && !o.unread)) {
         chats[name] = { ...o, lt: ts || o.lt, ts: ts || Date.now(), dir: row.unread ? 'in' : 'out', text: row.unread ? UNREAD_TXT : NOINFO_TXT, unread: row.unread, lastOut: o.dir === 'out' && !isPh(o.text) ? o.text : (row.unread ? o.lastOut : ''), seen: Date.now() }; ch = true;
+        if (!row.unread) markLeadAnswered(name);
       } else if ((o.unread || 0) !== row.unread) { o.unread = row.unread; ch = true; }
     }
     // Sonido: chat nuevo en la lista, o mensaje nuevo del cliente en un chat (más sin leer que antes).
@@ -265,6 +294,13 @@
       const act = el('div', { class: 'aht-actions' }); act.append(test, del);
       sec.append(sel, vrow, act); box.append(sec);
     }
+    // Modo leads (COM_INS_07): reloj de primera respuesta y saludos del instructivo. Apagado por defecto.
+    const lsec = el('div', { class: 'aht-sec' }); lsec.append(el('div', { class: 'aht-lbl' }, 'Modo leads (ejecutivos comerciales)'));
+    const lt = el('button', { type: 'button', class: 'aht-btn' }, leadCfg.enabled ? '✅ Modo leads activado' : '⬜ Modo leads desactivado');
+    lt.addEventListener('click', () => { leadCfg.enabled = !leadCfg.enabled; saveLeadCfg(); lt.textContent = leadCfg.enabled ? '✅ Modo leads activado' : '⬜ Modo leads desactivado'; });
+    const ln = el('input', { type: 'text', class: 'aht-sel', placeholder: 'Tu nombre (para el saludo)', maxlength: '60' }); ln.value = leadCfg.agentName || '';
+    ln.addEventListener('change', () => { leadCfg.agentName = ln.value.trim().slice(0, 60); saveLeadCfg(); });
+    lsec.append(lt, ln, el('div', { class: 'aht-note' }, 'Avisa a los ' + leadCfg.warnMin + ' min y marca vencido a los ' + leadCfg.limitMin + ' min sin primera respuesta a un chat nuevo.')); box.append(lsec);
     const add = el('div', { class: 'aht-sec' }); add.append(el('div', { class: 'aht-lbl' }, 'Agregar mi propio sonido (máx. 1.5 MB)'));
     const fi = el('input', { type: 'file', accept: 'audio/*', class: 'aht-file' });
     fi.addEventListener('change', () => {
@@ -281,6 +317,7 @@
   function update() {
     const r = readOpenChat();
     if (r && !r.none && r.ts) {
+      if (r.dir === 'out') markLeadAnswered(r.name, r.text);
       const o = chats[r.name];
       if (!o || o.bts !== r.ts || o.dir !== r.dir || o.text !== r.text) {
         if (o && o.bts && r.dir === 'in' && r.ts > o.bts) playTone('message');
@@ -372,16 +409,17 @@
   // ---- Interfaz ----
   function render() {
     if (!launcher) return;
-    const list = flagged();
-    launcher.classList.toggle('aht-blink', list.length > 0);
-    try { markItems(list); } catch (e) {}
-    badge.textContent = list.length; badge.classList.toggle('aht-show', list.length > 0);
+    const ll = leadAlerts(), llNames = new Set(ll.map(l => l.name)), list = flagged().filter(c => !llNames.has(c.name)), total = list.length + ll.length;
+    launcher.classList.toggle('aht-blink', total > 0);
+    try { markItems(list.concat(ll)); } catch (e) {}
+    badge.textContent = total; badge.classList.toggle('aht-show', total > 0);
     applyTheme();
     if (panel.classList.contains('aht-hidden')) return;
     // Sin chats pendientes (o por elección) se muestra la configuración de sonidos; no se reconstruye en cada ciclo para no cortar los controles.
-    if (cfgView || !list.length) { if (body.dataset.view !== 'config' || cfgDirty) { cfgDirty = false; buildConfig(list.length > 0); } return; }
+    if (cfgView || !total) { if (body.dataset.view !== 'config' || cfgDirty) { cfgDirty = false; buildConfig(total > 0); } return; }
     body.dataset.view = 'list';
     const keep = panel.scrollTop; body.textContent = '';
+    for (const l of ll) body.append(leadCard(l));
     for (const c of list) {
       const s = suggestion(c), card = el('div', { class: 'aht-card' + (c.dir === 'in' ? ' aht-cust' : '') });
       const top = el('div', { class: 'aht-top' }); top.append(el('span', { class: 'aht-name' }, c.name + (ids[c.name] ? ' - ID EFFI ' + ids[c.name] : '')), el('span', { class: 'aht-time' }, fmt(Date.now() - tsOf(c)) + ' sin interacción'));
@@ -399,6 +437,25 @@
     const diag = el('button', { type: 'button', class: 'aht-btn' }, 'Copiar diagnóstico'); diag.addEventListener('click', copyDiag); body.append(diag);
     panel.scrollTop = keep;
   }
+  // Tarjeta de un lead sin primera respuesta: tiempo restante del plazo y los dos saludos del instructivo listos para copiar.
+  function leadCard(l) {
+    const now = Date.now(), st = LD.status(l, now, leadCfg), late = st === 'late';
+    const card = el('div', { class: 'aht-card' + (late ? ' aht-cust' : '') });
+    const top = el('div', { class: 'aht-top' }); top.append(el('span', { class: 'aht-name' }, l.name + (ids[l.name] ? ' - ID EFFI ' + ids[l.name] : '')), el('span', { class: 'aht-time' }, fmt(now - l.start) + ' sin primera respuesta'));
+    const s1 = el('div', { class: 'aht-sec' }); s1.append(el('div', { class: 'aht-lbl' }, 'Lead nuevo'), el('div', { class: 'aht-sug-t' }, late ? 'Plazo de ' + leadCfg.limitMin + ' min vencido: responde ya' : 'Quedan ' + LD.leftMin(l, now, leadCfg) + ' min del plazo de ' + leadCfg.limitMin + ' min para responder'));
+    const noName = !String(leadCfg.agentName || '').trim();
+    if (noName) s1.append(el('div', { class: 'aht-note' }, 'Escribe tu nombre en ⚙ Configurar para que el saludo salga completo.'));
+    card.append(top, s1);
+    const act = el('div', { class: 'aht-actions' });
+    const go = el('button', { type: 'button', class: 'aht-btn aht-p' }, 'Ir al chat'); go.addEventListener('click', () => openChat(l.name)); act.append(go);
+    for (const g of LD.GREETINGS) {
+      const b = el('button', { type: 'button', class: 'aht-btn' }, 'Copiar ' + g.label.toLowerCase());
+      b.addEventListener('click', () => { navigator.clipboard.writeText(LD.buildGreeting(g.id, l.name, leadCfg.agentName)).then(() => { b.textContent = '¡Copiado!'; setTimeout(() => b.textContent = 'Copiar ' + g.label.toLowerCase(), 1500); }).catch(() => {}); });
+      act.append(b);
+    }
+    const ig = el('button', { type: 'button', class: 'aht-btn' }, 'Ignorar'); ig.addEventListener('click', () => { l.ignored = true; persistLeads(); render(); }); act.append(ig);
+    card.append(act); return card;
+  }
   function openChat(name) {
     const hEl = document.querySelector(HEADER_SEL), skip = (n) => (root && root.contains(n)) || (hEl && hEl.contains(n));
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
@@ -406,7 +463,7 @@
   }
   function copyDiag() {
     const r = readOpenChat();
-    const info = { version: '0.4.1', url: location.href, header: headerName(), lectura: r, chatsMemorizados: chats, ahora: new Date().toISOString() };
+    const info = { version: chrome.runtime.getManifest().version, url: location.href, header: headerName(), lectura: r, chatsMemorizados: chats, modoLeads: leadCfg, leads, ahora: new Date().toISOString() };
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n, ex = [];
     while ((n = w.nextNode()) && ex.length < 3) { const v = (n.nodeValue || '').trim(); if (v.length < 40 && TS_RE.test(v) && n.parentElement && !(root && root.contains(n.parentElement))) { let p = n.parentElement; for (let i = 0; i < 3 && p.parentElement; i++) p = p.parentElement; ex.push(p.outerHTML.slice(0, 1200)); } }
     info.ejemplosHtml = ex;
@@ -434,7 +491,7 @@
     ['focusin', 'focusout'].forEach(t => window.addEventListener(t, e => { try { if (e.composedPath().includes(root)) e.stopImmediatePropagation(); } catch (x) {} }, true));
   }
   async function init() {
-    const st = await storageGet(['effiAhtChats', 'effiAhtIgnored', 'effiAhtIds', 'effiAhtSound', 'effiAhtCfg', 'effiAhtCustom']); soundOn = st.effiAhtSound !== false; if (st.effiAhtCfg) cfg = { newchat: { ...cfg.newchat, ...st.effiAhtCfg.newchat }, message: { ...cfg.message, ...st.effiAhtCfg.message } }; custom = st.effiAhtCustom || []; loadLibrary(); chats = st.effiAhtChats || {}; ignored = st.effiAhtIgnored || {}; ids = st.effiAhtIds || {};
+    const st = await storageGet(['effiAhtChats', 'effiAhtIgnored', 'effiAhtIds', 'effiAhtSound', 'effiAhtCfg', 'effiAhtCustom', 'effiAhtLeads', 'effiAhtLeadCfg']); leads = st.effiAhtLeads || {}; leadCfg = { ...LD.DEFAULTS, ...(st.effiAhtLeadCfg || {}) }; soundOn = st.effiAhtSound !== false; if (st.effiAhtCfg) cfg = { newchat: { ...cfg.newchat, ...st.effiAhtCfg.newchat }, message: { ...cfg.message, ...st.effiAhtCfg.message } }; custom = st.effiAhtCustom || []; loadLibrary(); chats = st.effiAhtChats || {}; ignored = st.effiAhtIgnored || {}; ids = st.effiAhtIds || {};
     build(); update();
     let t = null; new MutationObserver(() => { if (t) return; t = setTimeout(() => { t = null; update(); }, 500); }).observe(document.body, { childList: true, subtree: true, characterData: true });
     setInterval(update, 5000);
