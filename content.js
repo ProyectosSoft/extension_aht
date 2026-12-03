@@ -50,11 +50,12 @@
     if (text && WELCOME_RE.test(text)) return;
     l.answered = true; persistLeads();
   }
-  // Leads vigentes que están por vencer o vencidos y siguen en la lista de la izquierda.
-  function leadAlerts() {
+  // Leads sin primera respuesta que siguen en la lista de la izquierda: la tarjeta aparece desde que llegan (con la cuenta regresiva y los saludos);
+  // el parpadeo y el aviso fuerte empiezan cuando están por vencer o vencidos.
+  function leadPending() {
     if (!leadCfg.enabled) return [];
     const now = Date.now(), names = listNames();
-    return Object.values(leads).filter(l => names.has(l.name) && ['warn', 'late'].includes(LD.status(l, now, leadCfg))).sort((a, b) => a.start - b.start);
+    return Object.values(leads).filter(l => names.has(l.name) && LD.status(l, now, leadCfg) !== 'done').sort((a, b) => a.start - b.start);
   }
   const saveLeadCfg = () => storageSet({ effiAhtLeadCfg: leadCfg });
   // Panel fijo (📌): ocupa todo el alto junto al borde derecho y desplaza la página. Por defecto sigue flotante como siempre.
@@ -443,9 +444,10 @@
   // ---- Interfaz ----
   function render() {
     if (!launcher) return;
-    const ll = leadAlerts(), llNames = new Set(ll.map(l => l.name)), list = flagged().filter(c => !llNames.has(c.name)), total = list.length + ll.length;
-    launcher.classList.toggle('aht-blink', total > 0);
-    try { markItems(list.concat(ll)); } catch (e) {}
+    const ll = leadPending(), urgent = ll.filter(l => LD.status(l, Date.now(), leadCfg) !== 'ok'), llNames = new Set(ll.map(l => l.name));
+    const list = flagged().filter(c => !llNames.has(c.name)), total = list.length + ll.length, alerts = list.length + urgent.length;
+    launcher.classList.toggle('aht-blink', alerts > 0);
+    try { markItems(list.concat(urgent)); } catch (e) {}
     badge.textContent = total; badge.classList.toggle('aht-show', total > 0);
     applyTheme();
     if (panel.classList.contains('aht-hidden')) return;
