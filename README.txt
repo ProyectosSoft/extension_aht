@@ -51,3 +51,24 @@ v0.3.1: el chat abierto también genera alerta (a los 15 min del último mensaje
 v0.4.0: configuración de sonidos (se muestra cuando ningún chat está pendiente, o con el botón ⚙ Configurar sonidos): cada persona elige el tono de «chat nuevo» y de «mensaje nuevo», controla el volumen y puede agregar su propio audio (máx. 1.5 MB, guardado solo en su navegador). Los tonos incluidos van en la carpeta sounds/ y se listan en sounds.json: [{"name":"Nombre","file":"archivo.mp3"}].
 
 v0.4.1: se agregan 20 tonos a la lista (carpeta sounds/ y sounds.json).
+
+
+v0.5.0 (DEV): modo leads (COM_INS_07), apagado por defecto: se activa en ⚙ Configurar > «Modo leads». Con el modo apagado la extensión funciona igual que la v0.4.1.
+ - Chat nuevo en la lista con mensajes sin leer => empieza el reloj de primera respuesta (aviso a los 10 min, vencido a los 15 min). Se detiene cuando se envía el primer mensaje nuestro (un mensaje de bienvenida automático no cuenta).
+ - Tarjeta «Lead nuevo» con «Copiar saludo 1» y «Copiar saludo 2» (textos del instructivo; [nombre] sale del chat y [tu nombre] de la configuración).
+ - Archivos nuevos: lead.js (lógica del modo leads). Claves de almacenamiento nuevas: effiAhtLeads y effiAhtLeadCfg; las existentes no cambian.
+ - Pendiente de confirmar: cómo reconocer un lead de pauta en Effichat y dónde aparece el ID de Meta; por ahora el reloj aplica a todo chat nuevo con mensajes sin leer.
+
+v0.5.1 (DEV): nombre del ejecutivo automático e «Insertar saludo» (modo leads).
+ - El nombre se lee de Effichat (Ajustes > Información personal > NOMBRE) cuando esa pantalla está abierta y se recuerda. Lo escrito a mano en ⚙ Configurar tiene prioridad. Opciones: solo el primer nombre (por defecto) o nombre completo; el formato se normaliza (IVAN PEREZ -> Ivan Perez).
+ - Tarjeta «Lead nuevo»: botón «Insertar saludo N» (por defecto el saludo 1; configurable) que escribe el saludo en la caja del chat. NUNCA envía: el ejecutivo revisa y pulsa Enviar. Solo escribe si el chat abierto es el del lead y la caja está vacía; si el chat es otro, lo abre primero. «Copiar saludo 1/2» sigue disponible.
+ - Configuración nueva: nameMode, greeting y agentDetected (dentro de effiAhtLeadCfg).
+ - Pendiente de confirmar en Effichat real: que la caja de mensaje se reconozca y conserve los saltos de línea (si es un campo de una sola línea, el saludo se inserta en un solo renglón).
+
+v0.5.2 (DEV): panel fijo a lo alto de la pantalla. Botón 📌 en el encabezado del panel: lo fija junto al borde derecho, ocupando todo el alto, abierto de forma permanente (no se cierra con un clic fuera ni con Escape) y desplazando la página hacia la izquierda para no tapar el chat. Se recuerda entre sesiones (effiAhtUi). Por defecto sigue flotante como antes; con 📌 de nuevo se suelta. Pendiente de confirmar en Effichat real que la página se desplaza sin romper su diseño.
+
+v0.5.3 (DEV): se quita el error «Running the JavaScript URL violates the following Content Security Policy» que Chrome anotaba al usar «Ir al chat» o «Insertar saludo». Las filas de la lista de Effichat son enlaces javascript: que su política de seguridad bloquea; ahora el clic se hace quitando el href solo durante el clic síncrono (y restaurándolo enseguida), sin tocar los eventos de la página. El comportamiento (abrir el chat) no cambia.
+
+v0.5.4 (DEV): pantalla de configuración del modo leads más clara. Muestra siempre el «Nombre detectado en Effichat» (o avisa que aún no se detecta), el campo manual pasa a «Escribir otro nombre (opcional)» y, si hay un nombre escrito a mano, aparece el botón «Usar el nombre detectado» que lo borra. La nota indica de dónde sale el nombre del saludo (escrito a mano o tomado de Ajustes). El selector primer nombre / nombre completo ahora se aplica al nombre detectado y lo dice.
+
+v0.5.5 (DEV): la tarjeta «Lead nuevo» aparece desde que el chat llega (antes solo a los 10 min), con la cuenta regresiva y los botones «Insertar saludo» y «Copiar saludo». El contador del botón AHT cuenta los leads pendientes desde el primer momento; el parpadeo y el aviso en la lista de chats siguen empezando a los 10 min (por vencer) y a los 15 min (vencido).

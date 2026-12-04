@@ -92,3 +92,10 @@ html.effi-aht-pulse .effi-aht-item-blink { background: linear-gradient(90deg, #b
 .aht-file { font: 13px Arial, sans-serif; width: 100%; box-sizing: border-box; color: #17212b; }
 #effi-aht-root[data-aht-theme="dark"] .aht-sel { background: #1a2b4a; color: #e6edf7; border-color: #35527f; }
 #effi-aht-root[data-aht-theme="dark"] .aht-pc, #effi-aht-root[data-aht-theme="dark"] .aht-file { color: #cfe3ff; }
+
+/* v0.5.2: panel fijo a lo alto de la pantalla (botón 📌), junto al borde derecho; la página se desplaza para que no quede tapada */
+.aht-pin { position: absolute; left: 10px; top: 9px; border: 0; background: transparent; color: #fff; font-size: 16px; cursor: pointer; opacity: .6; padding: 0; }
+.aht-pin:hover, .aht-pin.aht-on { opacity: 1; }
+html.effi-aht-docked { width: calc(100% - 420px) !important; }
+#effi-aht-root.aht-docked #effi-aht-panel { position: fixed; top: 0; right: 0; bottom: 0; left: auto; transform: none; width: 420px; height: 100vh; max-height: none; border-radius: 0; border-width: 0 0 0 1px; box-shadow: -6px 0 24px #0003; }
+#effi-aht-root.aht-docked .aht-header { border-radius: 0; }
